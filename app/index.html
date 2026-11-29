@@ -178,6 +178,23 @@ html, body {
 }
 #toast.show { opacity:1; }
 
+/* ============ Debug overlay (rote Farbtaste) ============ */
+#debug {
+  position:absolute; right: calc(24*var(--u)); top: calc(130*var(--u));
+  width: calc(820*var(--u)); bottom: calc(90*var(--u));
+  background: rgba(0,0,0,.92);
+  border: calc(3*var(--u)) solid var(--peri);
+  border-radius: calc(16*var(--u));
+  padding: calc(16*var(--u)) calc(20*var(--u));
+  font-size: calc(24*var(--u));
+  color: var(--sand);
+  overflow: hidden;
+  display:none; z-index:8;
+  text-transform: none;
+}
+#debug.show { display:block; }
+#debug .line { white-space: nowrap; overflow:hidden; text-overflow: ellipsis; }
+
 /* ============ Boot sweep (one orchestrated moment) ============ */
 @media (prefers-reduced-motion: no-preference) {
   .boot #elbow, .boot #header .bar, .boot #header .cap, .boot #header .seg,
@@ -223,19 +240,23 @@ html, body {
   </div>
 </div>
 <div id="toast"></div>
+<div id="debug"></div>
 
 <script>
 'use strict';
-/* App-Kacheln: id = Tizen-App-ID (auf dem QN90A verifiziert) */
+/* App-Kacheln: id = Smart-Hub-Content-ID; die echte Tizen-App-ID wird
+   beim Start per getAppsInfo() aufgeloest (match = Namensabgleich). */
 var APPS = [
-  { id:'111299001912',        name:'YouTube',    color:'var(--tomato)', num:'47-11' },
-  { id:'3201907018807',       name:'Netflix',    color:'var(--peach)',  num:'47-12' },
-  { id:'3201910019365',       name:'Prime Video',color:'var(--gold)',   num:'47-13' },
-  { id:'3201901017640',       name:'Disney+',    color:'var(--peach)',  num:'47-14' },
-  { id:'3201807016597',       name:'Apple TV',   color:'var(--gold)',   num:'47-15' },
-  { id:'3201606009684',       name:'Spotify',    color:'var(--lilac)',  num:'47-21' },
-  { id:'3201512006963',       name:'Plex',       color:'var(--peri)',   num:'47-31' }
+  { id:'111299001912',  match:'youtube',  name:'YouTube',    color:'var(--tomato)', num:'47-11' },
+  { id:'3201907018807', match:'netflix',  name:'Netflix',    color:'var(--peach)',  num:'47-12' },
+  { id:'3201910019365', match:'prime',    name:'Prime Video',color:'var(--gold)',   num:'47-13' },
+  { id:'3201901017640', match:'disney',   name:'Disney+',    color:'var(--peach)',  num:'47-14', alt:'MCmYXNxgcu.DisneyPlus' },
+  { id:'3201807016597', match:'apple',    name:'Apple TV',   color:'var(--gold)',   num:'47-15' },
+  { id:'3201606009684', match:'spotify',  name:'Spotify',    color:'var(--lilac)',  num:'47-21' },
+  { id:'3201512006963', match:'plex',     name:'Plex',       color:'var(--peri)',   num:'47-31' }
 ];
+var realIds = {};   /* Content-ID -> echte Tizen-App-ID */
+var allApps = [];   /* komplette installierte Liste (Debug) */
 var COLS = 4;
 var focusIdx = 0;
 var grid = document.getElementById('grid');
@@ -282,14 +303,42 @@ function toast(msg) {
   toastTimer = setTimeout(function(){ toastEl.className = ''; }, 2200);
 }
 
+function resolveIds() {
+  if (typeof tizen === 'undefined' || !tizen.application || !tizen.application.getAppsInfo) return;
+  try {
+    tizen.application.getAppsInfo(function(list){
+      allApps = list;
+      for (var i = 0; i < list.length; i++) {
+        var id = list[i].id || '';
+        var nm = (list[i].name || '').toLowerCase();
+        for (var j = 0; j < APPS.length; j++) {
+          var a = APPS[j];
+          if (realIds[a.id]) continue;
+          if (id === a.id || id.indexOf(a.id + '.') === 0 ||
+              (a.alt && id === a.alt) || nm.indexOf(a.match) === 0) {
+            realIds[a.id] = id;
+          }
+        }
+      }
+      var found = 0; for (var k in realIds) found++;
+      statusEl.textContent = 'Bereit · ' + found + '/' + APPS.length + ' Apps aufgelöst';
+    }, function(e){
+      statusEl.textContent = 'App-Liste: ' + (e && e.name ? e.name : 'Fehler');
+    });
+  } catch (e) {
+    statusEl.textContent = 'App-Liste: ' + e.message;
+  }
+}
+
 function launch() {
   var app = APPS[focusIdx];
+  var target = realIds[app.id] || app.id;
   statusEl.textContent = 'Starte ' + app.name + ' …';
   if (typeof tizen !== 'undefined' && tizen.application) {
     try {
-      tizen.application.launch(app.id, function(){}, function(e){
-        toast(app.name + ': Start fehlgeschlagen');
-        statusEl.textContent = 'Bereit';
+      tizen.application.launch(target, function(){}, function(e){
+        toast(app.name + ': ' + (e && e.name ? e.name : 'Start fehlgeschlagen'));
+        statusEl.textContent = 'ID ' + target + ' · ' + (e && e.name ? e.name : 'Fehler');
       });
     } catch (e) {
       toast(app.name + ': ' + e.message);
@@ -300,23 +349,50 @@ function launch() {
   }
 }
 
+/* Debug-Overlay: rote Farbtaste zeigt alle installierten Apps samt echter ID */
+var debugEl = document.getElementById('debug');
+var debugOpen = false;
+function toggleDebug() {
+  debugOpen = !debugOpen;
+  if (debugOpen) {
+    var html = '<div class="line">— ' + allApps.length + ' installierte Apps —</div>';
+    for (var i = 0; i < allApps.length; i++) {
+      html += '<div class="line">' + (allApps[i].name || '?') + ' → ' + allApps[i].id + '</div>';
+    }
+    debugEl.innerHTML = html;
+    debugEl.className = 'show';
+  } else {
+    debugEl.className = '';
+  }
+}
+
 document.addEventListener('keydown', function(ev) {
   var k = ev.keyCode;
+  if (debugOpen) { /* Overlay offen: hoch/runter scrollt, Rot/Back/OK schliesst */
+    if (k === 38) { debugEl.scrollTop -= 300; ev.preventDefault(); return; }
+    if (k === 40) { debugEl.scrollTop += 300; ev.preventDefault(); return; }
+    if (k === 403 || k === 10009 || k === 13) { toggleDebug(); ev.preventDefault(); return; }
+    return;
+  }
   if (k === 37) { move(-1, 0); ev.preventDefault(); }
   else if (k === 39) { move(1, 0); ev.preventDefault(); }
   else if (k === 38) { move(0, -1); ev.preventDefault(); }
   else if (k === 40) { move(0, 1); ev.preventDefault(); }
   else if (k === 13) { launch(); ev.preventDefault(); }
+  else if (k === 403 || k === 68) { toggleDebug(); ev.preventDefault(); } /* Rot oder "d" */
   else if (k === 10009) { /* Back: zurueck zum TizenBrew-Menue */
     try { tizen.application.getCurrentApplication().exit(); } catch (e) {}
   }
 });
+
+try { tizen.tvinputdevice.registerKey('ColorF0Red'); } catch (e) {}
 
 document.addEventListener('visibilitychange', function() {
   if (!document.hidden) statusEl.textContent = 'Bereit';
 });
 
 build();
+resolveIds();
 setTimeout(function(){ document.getElementById('frame').className = ''; }, 1200);
 </script>
 </body>
