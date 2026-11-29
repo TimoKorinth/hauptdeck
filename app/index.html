@@ -40,35 +40,46 @@ html, body {
   padding: calc(24*var(--u));
 }
 
-/* elbow: big block top-left, outer rounded corner, concave inner cut */
+/* elbow: true L-shape — horizontal arm fuses into header, vertical arm into sidebar,
+   concave inner corner via black quarter-circle overlay */
 #elbow {
-  grid-column:1; grid-row:1;
-  position:relative;
-  background: var(--gold);
-  border-top-left-radius: calc(70*var(--u));
-  margin-right: calc(-8*var(--u)); /* fuse with header */
-  margin-bottom: calc(-8*var(--u)); /* fuse with sidebar */
-  z-index:2;
-}
-#elbow::after { /* concave inner curve */
-  content:"";
   position:absolute;
-  right: calc(-40*var(--u)); bottom: calc(-40*var(--u));
-  width: calc(80*var(--u)); height: calc(80*var(--u));
-  background: radial-gradient(circle at 100% 100%, transparent calc(39*var(--u)), var(--gold) calc(40*var(--u)));
-  transform: translate(calc(-40*var(--u)), calc(-40*var(--u)));
-  pointer-events:none;
+  left: calc(24*var(--u)); top: calc(24*var(--u));
+  width: calc(320*var(--u)); height: calc(158*var(--u));
+  z-index:2; pointer-events:none;
+}
+#elbow .horiz {
+  position:absolute; top:0; left:0; right:0; height: calc(90*var(--u));
+  background: var(--gold);
+  border-top-left-radius: calc(72*var(--u));
+}
+#elbow .vert {
+  position:absolute; top:0; left:0;
+  width: calc(240*var(--u)); height:100%;
+  background: var(--gold);
+  border-top-left-radius: calc(72*var(--u));
+}
+#elbow .cut {
+  position:absolute;
+  left: calc(240*var(--u)); top: calc(90*var(--u));
+  width: calc(68*var(--u)); height: calc(68*var(--u));
+  background: var(--gold);
+}
+#elbow .cut::after {
+  content:""; position:absolute; inset:0;
+  background: var(--black);
+  border-top-left-radius: calc(68*var(--u));
 }
 #elbow .label {
-  position:absolute; right: calc(16*var(--u)); bottom: calc(10*var(--u));
-  color: var(--black); font-weight:700; font-size: calc(30*var(--u));
+  position:absolute; right: calc(90*var(--u)); bottom: calc(8*var(--u));
+  color: var(--black); font-weight:700; font-size: calc(32*var(--u));
   letter-spacing: calc(1*var(--u));
 }
 
 #header {
   grid-column:2; grid-row:1;
   display:flex; align-items:stretch; gap: calc(8*var(--u));
-  padding-left: calc(48*var(--u)); /* room for elbow curve */
+  padding-left: calc(80*var(--u)); /* clears the elbow arm + 8u gap */
 }
 #header .bar { background: var(--gold); flex:1; border-radius: calc(4*var(--u)); position:relative; }
 #header .bar .title {
@@ -86,6 +97,7 @@ html, body {
 #sidebar {
   grid-column:1; grid-row:2 / span 2;
   display:flex; flex-direction:column; gap: calc(8*var(--u));
+  padding-top: calc(68*var(--u)); /* elbow's vertical arm reaches into this cell + 8u gap */
 }
 #sidebar .block {
   position:relative;
@@ -186,7 +198,12 @@ html, body {
 </head>
 <body>
 <div id="frame" class="boot">
-  <div id="elbow"><div class="label">Hauptdeck</div></div>
+  <div id="elbow">
+    <div class="horiz"></div>
+    <div class="vert"></div>
+    <div class="cut"></div>
+    <div class="label">Hauptdeck</div>
+  </div>
   <div id="header">
     <div class="bar"><div class="title">Wohnzimmer &middot; Apps</div></div>
     <div class="seg"></div>
@@ -279,6 +296,7 @@ function launch() {
     }
   } else {
     toast('Start: ' + app.name); /* Browser-Vorschau ohne Tizen-API */
+    setTimeout(function(){ statusEl.textContent = 'Bereit'; }, 2200);
   }
 }
 
