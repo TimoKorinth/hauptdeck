@@ -1,0 +1,10 @@
+{
+  "name": "hauptdeck",
+  "version": "0.1.0",
+  "description": "Schnelles, eigenes LCARS-Stil-Startmenü für Samsung Tizen TVs (TizenBrew-Modul)",
+  "packageType": "app",
+  "appName": "Hauptdeck",
+  "appPath": "app/index.html",
+  "keys": [],
+  "license": "MIT"
+}
